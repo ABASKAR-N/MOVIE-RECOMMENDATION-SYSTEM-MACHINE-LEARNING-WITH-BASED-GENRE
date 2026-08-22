@@ -100,7 +100,7 @@ def extract_year(title):
     return match.group(1) if match else None
 
 # Movie Detail Dialog
-@st.dialog("🎬 Movie Details", width="large")
+@st.dialog(" Movie Details", width="large")
 def show_movie_details(movie):
     poster = movie.get('poster_path', FALLBACK_IMAGE)
     if not poster or poster == "N/A" or not str(poster).startswith("http"):
@@ -376,7 +376,7 @@ else:
 # -----------------
 # Main Content
 # -----------------
-st.title("🎥 NextGen Movie Recommender")
+st.title(" NextGen Movie Recommender")
 st.markdown("### Experience recommendations powered by *Vision* & *Voice*.")
 
 # --- UNIFIED MAIN VIEW ---
@@ -401,7 +401,7 @@ if st.session_state.ai_tool == "emotion":
     if st.button("🔙 Back to Dashboard", key="back_emotion"):
         st.session_state.ai_tool = None
         st.rerun()
-    st.markdown("### 📸 Analyze Your Mood")
+    st.markdown("###  Analyze Your Mood")
     st.write("Let our Computer Vision model detect your emotion and suggest the perfect movie.")
     if "show_camera" not in st.session_state:
         st.session_state.show_camera = False
@@ -417,7 +417,7 @@ if st.session_state.ai_tool == "emotion":
         import time
         from collections import Counter
         
-        st.markdown("### 📷 Camera Input")
+        st.markdown("###  Camera Input")
         st.write("Take a picture to analyze your eye micro-movements and detect your true mood.")
         
         img_file_buffer = st.camera_input("Take a picture")
