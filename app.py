@@ -9,7 +9,7 @@ import re
 # Page Config
 st.set_page_config(
     page_title="Movie Recommender",
-    page_icon="🎬",
+    page_icon="📺",
     layout="wide",
     initial_sidebar_state="expanded"
 )
