@@ -1,13 +1,18 @@
 import streamlit as st
 import pandas as pd
-import cv2
 import numpy as np
 import ast
 import os
 import html
+from difflib import SequenceMatcher
 from urllib.parse import quote_plus
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics.pairwise import cosine_similarity
+
+try:
+    from rapidfuzz import fuzz
+except ImportError:
+    fuzz = None
 
 # Page Config
 st.set_page_config(
@@ -244,6 +249,55 @@ st.markdown(f"""
 # -----------------
 # Data Loading (Optimized)
 # -----------------
+def _parse_json_names(x):
+    """Parse TMDB JSON name lists or pipe-delimited strings into a list of names."""
+    try:
+        if pd.isna(x) or x == "" or x == "[]":
+            return []
+        if isinstance(x, str) and (x.startswith("[") or x.startswith("{")):
+            return [g['name'] for g in ast.literal_eval(x) if isinstance(g, dict) and 'name' in g]
+        return [item.strip() for item in str(x).split('|') if item.strip()]
+    except (ValueError, SyntaxError, TypeError):
+        return []
+
+
+def search_movies(df, query, limit=None):
+    """Search movies using exact substring matching plus rapidfuzz typo tolerance."""
+    if df.empty or not query or not query.strip():
+        return df
+    q = query.strip().lower()
+
+    def _row_score(row):
+        fields = [
+            str(row.get('title', '')),
+            ' '.join(row.get('genres_list', [])),
+            ' '.join(row.get('keywords_list', [])),
+            str(row.get('director', '')),
+            str(row.get('cast', '')),
+        ]
+        combined = ' '.join(f for f in fields if f and f != 'N/A').lower()
+        title_l = str(row.get('title', '')).lower()
+        if q in title_l:
+            return 100.0 + (10.0 if title_l.startswith(q) else 0.0)
+        if q in combined:
+            return 92.0
+        if fuzz is not None:
+            best = max(
+                fuzz.WRatio(q, title_l),
+                fuzz.partial_ratio(q, combined),
+            )
+            return float(best)
+        return SequenceMatcher(None, q, title_l).ratio() * 100.0
+
+    scored = df.copy()
+    scored['_search_score'] = scored.apply(_row_score, axis=1)
+    matched = scored[scored['_search_score'] >= 72.0].sort_values(
+        by=['_search_score', 'vote_average'], ascending=[False, False]
+    )
+    matched = matched.drop(columns=['_search_score'])
+    return matched.head(limit) if limit else matched
+
+
 @st.cache_data
 def load_data():
     try:
@@ -255,20 +309,8 @@ def load_data():
         if os.path.exists(tmdb_file):
             df = pd.read_csv(tmdb_file, on_bad_lines='skip')
 
-            # Map genres from JSON string to list
-            def parse_genres(x):
-                try:
-                    if pd.isna(x) or x == "" or x == "[]":
-                        return []
-                    # Try TMDB format (JSON)
-                    if isinstance(x, str) and (x.startswith("[") or x.startswith("{")):
-                        return [g['name'] for g in ast.literal_eval(x)]
-                    # Try MovieLens format (pipe)
-                    return x.split('|')
-                except (ValueError, SyntaxError, TypeError):
-                    return []
-
-            df['genres_list'] = df['genres'].apply(parse_genres)
+            df['genres_list'] = df['genres'].apply(_parse_json_names)
+            df['keywords_list'] = df['keywords'].apply(_parse_json_names) if 'keywords' in df.columns else [[] for _ in range(len(df))]
 
             # Ensure ID and Title are present
             if 'movieId' in df.columns and 'id' not in df.columns:
@@ -276,12 +318,16 @@ def load_data():
             if 'id' not in df.columns:
                 df['id'] = range(1, len(df) + 1)
 
-            # Ensure vote columns
+            # Ensure vote & popularity columns
             if 'vote_average' not in df.columns:
                 df['vote_average'] = 0.0
             if 'vote_count' not in df.columns:
                 df['vote_count'] = 0
+            if 'popularity' not in df.columns:
+                df['popularity'] = 0.0
             df['vote_average'] = pd.to_numeric(df['vote_average'], errors='coerce').fillna(0.0).round(1)
+            df['vote_count'] = pd.to_numeric(df['vote_count'], errors='coerce').fillna(0)
+            df['popularity'] = pd.to_numeric(df['popularity'], errors='coerce').fillna(0.0)
 
         else:
             st.error("Dataset tmdb_5000_movies.csv not found.")
@@ -291,7 +337,7 @@ def load_data():
         df = df.drop_duplicates(subset=['title']).reset_index(drop=True)
 
         # Apply defaults for optional metadata columns
-        for col in ['overview', 'runtime', 'director', 'cast', 'release_date', 'poster_path']:
+        for col in ['overview', 'runtime', 'director', 'cast', 'release_date', 'poster_path', 'tagline']:
             if col not in df.columns:
                 df[col] = "N/A" if col != 'poster_path' else FALLBACK_IMAGE
             else:
@@ -305,38 +351,101 @@ def load_data():
 
 
 @st.cache_data
-def build_similarity_matrix(_df, titles_key):
-    """Compute TF-IDF cosine similarity across genres, tagline, and overview."""
+def build_recommender_model(_df, titles_key):
+    """Build weighted TF-IDF matrix and Bayesian quality scores for hybrid recommendations."""
     if _df.empty:
-        return None
+        return None, None, None
     genres_text = _df['genres_list'].apply(lambda gs: ' '.join(gs) if isinstance(gs, list) else '')
-    overview_text = _df['overview'].fillna('').astype(str) if 'overview' in _df.columns else ''
-    tagline_text = _df['tagline'].fillna('').astype(str) if 'tagline' in _df.columns else ''
-    # Weight genres higher so genre-based recommendations stay dominant
-    corpus = (genres_text + ' ' + genres_text + ' ' + tagline_text + ' ' + overview_text).str.strip()
+    keywords_text = _df['keywords_list'].apply(lambda ks: ' '.join(ks) if isinstance(ks, list) else '') if 'keywords_list' in _df.columns else ''
+    director_text = _df['director'].replace('N/A', '').fillna('').astype(str)
+    cast_text = _df['cast'].replace('N/A', '').fillna('').astype(str)
+    overview_text = _df['overview'].replace('N/A', '').fillna('').astype(str)
+    tagline_text = _df['tagline'].replace('N/A', '').fillna('').astype(str)
+
+    # Weighted soup: genres (3x), keywords & director (2x), cast/tagline/overview (1x)
+    corpus = (
+        (genres_text + ' ') * 3
+        + (keywords_text + ' ') * 2
+        + (director_text + ' ') * 2
+        + cast_text + ' '
+        + tagline_text + ' '
+        + overview_text
+    ).str.strip()
+
     if not corpus.any():
-        return None
-    vectorizer = TfidfVectorizer(stop_words='english')
+        return None, None, None
+
+    vectorizer = TfidfVectorizer(ngram_range=(1, 2), stop_words='english', sublinear_tf=True)
     tfidf_matrix = vectorizer.fit_transform(corpus)
-    return cosine_similarity(tfidf_matrix, tfidf_matrix)
+    sim_matrix = cosine_similarity(tfidf_matrix, tfidf_matrix)
+
+    # IMDB-style Bayesian weighted quality score normalized to [0, 1]
+    c_mean = float(_df['vote_average'].mean()) if len(_df) else 0.0
+    m_thresh = float(_df['vote_count'].quantile(0.25)) if len(_df) else 0.0
+    v = _df['vote_count'].astype(float)
+    r = _df['vote_average'].astype(float)
+    denom = (v + m_thresh).replace(0, 1.0)
+    weighted_rating = ((v / denom) * r) + ((m_thresh / denom) * c_mean)
+    max_wr = float(weighted_rating.max()) if len(weighted_rating) and weighted_rating.max() > 0 else 10.0
+    quality_scores = (weighted_rating / max_wr).to_numpy()
+
+    return tfidf_matrix, sim_matrix, quality_scores
 
 
-def get_similar_movies(df, sim_matrix, movie_title, limit=4):
-    """Return top similar movies using TF-IDF similarity with genre overlap fallback."""
-    if df.empty:
+def get_similar_movies(df, sim_matrix, quality_scores, movie_title, limit=4):
+    """Return top hybrid ML recommendations (85% content similarity + 15% Bayesian quality)."""
+    if df.empty or sim_matrix is None:
         return pd.DataFrame()
     matches = df.index[df['title'] == movie_title].tolist()
-    if matches and sim_matrix is not None:
-        idx = matches[0]
-        scores = list(enumerate(sim_matrix[idx]))
-        scores = sorted(scores, key=lambda x: x[1], reverse=True)
-        top_indices = [i for i, _ in scores if i != idx][:limit]
-        if top_indices:
-            return df.iloc[top_indices]
-    return pd.DataFrame()
+    if not matches:
+        return pd.DataFrame()
+    idx = matches[0]
+    sim_row = sim_matrix[idx]
+    q_arr = quality_scores if quality_scores is not None else np.zeros(len(df))
+    hybrid_scores = 0.85 * sim_row + 0.15 * q_arr
+
+    ranked = sorted(
+        [(i, float(hybrid_scores[i]), float(sim_row[i])) for i in range(len(df)) if i != idx],
+        key=lambda x: x[1],
+        reverse=True,
+    )[:limit]
+    if not ranked:
+        return pd.DataFrame()
+    res = df.iloc[[i for i, _, _ in ranked]].copy()
+    res['match_score'] = [min(max(round(s * 100), 1), 99) for _, _, s in ranked]
+    return res
+
+
+def get_personalized_recommendations(df, tfidf_matrix, quality_scores, seed_titles, limit=4):
+    """Recommend unseen movies from a mean TF-IDF profile built from watchlist/history."""
+    if df.empty or tfidf_matrix is None or not seed_titles:
+        return pd.DataFrame()
+    seed_indices = df.index[df['title'].isin(seed_titles)].tolist()
+    if not seed_indices:
+        return pd.DataFrame()
+
+    profile_vec = np.asarray(tfidf_matrix[seed_indices].mean(axis=0))
+    profile_sims = cosine_similarity(profile_vec, tfidf_matrix).ravel()
+    q_arr = quality_scores if quality_scores is not None else np.zeros(len(df))
+    hybrid = 0.85 * profile_sims + 0.15 * q_arr
+
+    seed_set = set(seed_indices)
+    ranked = sorted(
+        [(i, float(hybrid[i]), float(profile_sims[i])) for i in range(len(df)) if i not in seed_set],
+        key=lambda x: x[1],
+        reverse=True,
+    )[:limit]
+    if not ranked:
+        return pd.DataFrame()
+    res = df.iloc[[i for i, _, _ in ranked]].copy()
+    res['match_score'] = [min(max(round(s * 100), 1), 99) for _, _, s in ranked]
+    return res
+
 
 df_movies = load_data()
-sim_matrix = build_similarity_matrix(df_movies, tuple(df_movies['title']) if not df_movies.empty else ())
+tfidf_matrix, sim_matrix, quality_scores = build_recommender_model(
+    df_movies, tuple(df_movies['title']) if not df_movies.empty else ()
+)
 
 if not df_movies.empty:
     RATING_SCALE = 10.0 if df_movies['vote_average'].max() > 5.0 else 5.0
@@ -446,22 +555,25 @@ if st.session_state.ai_tool == "emotion":
         img_file_buffer = st.camera_input("Take a picture")
         if img_file_buffer is not None:
             with st.spinner("🧠 Analyzing facial features..."):
+                import cv2
                 bytes_data = img_file_buffer.getvalue()
                 cv2_img = cv2.imdecode(np.frombuffer(bytes_data, np.uint8), cv2.IMREAD_COLOR)
                 if cv2_img is None:
                     st.error("Could not decode camera image. Please try again.")
                 else:
-                    gray = cv2.cvtColor(cv2_img, cv2.COLOR_BGR2GRAY)
+                    raw_gray = cv2.cvtColor(cv2_img, cv2.COLOR_BGR2GRAY)
+                    clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
+                    gray = clahe.apply(raw_gray)
 
                     # Load Cascades
                     face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
                     smile_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_smile.xml')
                     eye_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_eye.xml')
 
-                    faces = face_cascade.detectMultiScale(gray, 1.3, 5)
+                    faces = face_cascade.detectMultiScale(gray, 1.2, 5, minSize=(60, 60))
 
                     if len(faces) > 0:
-                        (x, y, w, h) = faces[0]
+                        (x, y, w, h) = max(faces, key=lambda f: f[2] * f[3])
                         # Draw face box for visual feedback
                         cv2.rectangle(cv2_img, (x, y), (x+w, y+h), (255, 0, 0), 2)
 
@@ -475,11 +587,11 @@ if st.session_state.ai_tool == "emotion":
 
                         # Detect features with safe non-empty guards
                         eyes = (
-                            eye_cascade.detectMultiScale(eyes_roi_gray, 1.1, 12, minSize=(max(1, w//10), max(1, h//10)))
+                            eye_cascade.detectMultiScale(eyes_roi_gray, 1.1, 10, minSize=(max(1, w//10), max(1, h//10)))
                             if eyes_roi_gray.size > 0 else ()
                         )
                         smiles = (
-                            smile_cascade.detectMultiScale(mouth_roi_gray, 1.8, 25, minSize=(max(1, w//4), max(1, h//6)))
+                            smile_cascade.detectMultiScale(mouth_roi_gray, 1.7, 22, minSize=(max(1, w//4), max(1, h//6)))
                             if mouth_roi_gray.size > 0 else ()
                         )
 
@@ -493,17 +605,17 @@ if st.session_state.ai_tool == "emotion":
                             detected_emotion = "Happy"
                             confidence = 92
                         elif len(eyes) >= 2:
-                            if eye_ratio > 0.045: # Wide open eyes
+                            if eye_ratio > 0.045:  # Wide open eyes
                                 detected_emotion = "Surprised"
                                 confidence = 88
-                            elif eye_ratio < 0.015: # Squinting/Narrowed
+                            elif eye_ratio < 0.015:  # Squinting/Narrowed
                                 detected_emotion = "Angry"
                                 confidence = 82
                             else:
                                 detected_emotion = "Neutral"
                                 confidence = 95
                         elif len(eyes) == 0:
-                            detected_emotion = "Sad" # Eyes closed or looking down
+                            detected_emotion = "Sad"  # Eyes closed or looking down
                             confidence = 78
                         else:
                             detected_emotion = "Neutral"
@@ -511,19 +623,19 @@ if st.session_state.ai_tool == "emotion":
 
                         # Visual feedback: Eye State Ticks
                         for (ex, ey, ew, eh) in eyes:
-                            color = (0, 255, 0) if eye_ratio > 0.015 else (0, 165, 255) # Green normally, Orange if squinting
+                            color = (0, 255, 0) if eye_ratio > 0.015 else (0, 165, 255)
                             cv2.rectangle(eyes_roi_color, (ex, ey), (ex+ew, ey+eh), color, 2)
                         for (sx, sy, sw, sh) in smiles:
                             cv2.rectangle(mouth_roi_color, (sx, sy), (sx+sw, sy+sh), (0, 0, 255), 2)
 
-                        st.image(cv2_img, caption="Eye-Centric AI Analysis (Precision Mode)", channels="BGR", width=400)
+                        st.image(cv2_img, caption="Eye-Centric AI Analysis (CLAHE Precision Mode)", channels="BGR", width=400)
                         st.success(f"Gaze Tracking Complete! Confidence: {confidence}%")
                         st.metric("Detected Emotion", detected_emotion)
 
                         emotion_map = {
-                            "Happy": ["Comedy", "Adventure", "Animation"],
+                            "Happy": ["Comedy", "Adventure", "Animation", "Family"],
                             "Sad": ["Drama", "Romance"],
-                            "Surprised": ["Sci-Fi", "Thriller", "Mystery"],
+                            "Surprised": ["Science Fiction", "Thriller", "Mystery", "Horror"],
                             "Angry": ["Action", "Crime", "War"],
                             "Neutral": ["Documentary", "History", "Western", "Drama"]
                         }
@@ -532,6 +644,7 @@ if st.session_state.ai_tool == "emotion":
                         st.markdown(f"### 🎯 Based on your **{detected_emotion}** gaze, we recommend:")
 
                         mood_movies = df_movies[df_movies['genres_list'].apply(lambda x: any(g in rec_genres for g in x))]
+                        mood_movies = mood_movies.sort_values('vote_average', ascending=False)
                         if not mood_movies.empty:
                             cols = st.columns(4)
                             for i, (idx, row) in enumerate(mood_movies.head(4).iterrows()):
@@ -558,11 +671,7 @@ elif st.session_state.ai_tool == "voice":
                 audio = r.record(source)
             text = r.recognize_google(audio)
             st.success(f"You said: {text}")
-            search_term = text.lower()
-            voice_results = df_movies[
-                df_movies['title'].str.lower().str.contains(search_term, na=False, regex=False) |
-                df_movies['genres_list'].apply(lambda x: any(search_term in g.lower() for g in x))
-            ]
+            voice_results = search_movies(df_movies, text, limit=4)
             if not voice_results.empty:
                 st.markdown(f"### Results for '{text}'")
                 v_cols = st.columns(4)
@@ -603,11 +712,7 @@ elif st.session_state.ai_tool == "voice":
                     audio = r.listen(source, timeout=5)
                     text = r.recognize_google(audio)
                     st.success(f"You said: {text}")
-                    search_term = text.lower()
-                    voice_results = df_movies[
-                        df_movies['title'].str.lower().str.contains(search_term, na=False, regex=False) |
-                        df_movies['genres_list'].apply(lambda x: any(search_term in g.lower() for g in x))
-                    ]
+                    voice_results = search_movies(df_movies, text, limit=4)
                     if not voice_results.empty:
                         st.markdown(f"### Results for '{text}'")
                         v_cols = st.columns(4)
@@ -761,17 +866,17 @@ else:
             </div>
             """, unsafe_allow_html=True)
 
-        # Similar Movies (ML TF-IDF similarity)
+        # Similar Movies (Hybrid ML TF-IDF + Bayesian Quality)
         st.markdown("---")
         st.subheader("🎯 You might also like...")
-        similar = get_similar_movies(df_movies, sim_matrix, movie['title'], limit=4)
+        similar = get_similar_movies(df_movies, sim_matrix, quality_scores, movie['title'], limit=4)
         if not similar.empty:
             sim_cols = st.columns(4)
             for i, (idx, row) in enumerate(similar.iterrows()):
                 with sim_cols[i]:
                     p = safe_poster_url(row['poster_path'])
                     st.image(p, use_container_width=True)
-                    st.caption(f"{row['title']} ★{float(row['vote_average']):.1f}")
+                    st.caption(f"{row['title']} • ★{float(row['vote_average']):.1f} • {int(row['match_score'])}% Match")
                     if st.button("View", key=f"sim_{idx}", use_container_width=True):
                         st.session_state.focused_movie = row.to_dict()
                         st.session_state.bg_url = p if p != FALLBACK_IMAGE else None
@@ -783,16 +888,34 @@ else:
     # PAGE 1: DASHBOARD (movie grid)
     # =============================================
     else:
+        # Personalized ML Recommendations based on Watchlist / Continue Watching
+        seed_titles = list(dict.fromkeys(st.session_state.watchlist + st.session_state.continue_watching))
+        if seed_titles and not search_text and not selected_genres:
+            personal_recs = get_personalized_recommendations(
+                df_movies, tfidf_matrix, quality_scores, seed_titles, limit=4
+            )
+            if not personal_recs.empty:
+                st.subheader("✨ Recommended For You")
+                rec_cols = st.columns(4)
+                for i, (idx, row) in enumerate(personal_recs.iterrows()):
+                    with rec_cols[i]:
+                        p = safe_poster_url(row['poster_path'])
+                        st.image(p, use_container_width=True)
+                        st.caption(f"{row['title']} • {int(row['match_score'])}% Match")
+                        if st.button("View", key=f"rec_{idx}_{row['id']}", use_container_width=True):
+                            st.session_state.focused_movie = row.to_dict()
+                            st.session_state.bg_url = p if p != FALLBACK_IMAGE else None
+                            st.session_state.playing_title = None
+                            st.session_state.trailer_title = None
+                            st.rerun()
+                st.markdown("---")
+
         st.subheader(f"🍿 {view_mode}")
 
         filtered_df = df_movies.copy()
 
         if search_text:
-            s_term = search_text.lower()
-            filtered_df = filtered_df[
-                filtered_df['title'].str.lower().str.contains(s_term, na=False, regex=False) |
-                filtered_df['genres_list'].apply(lambda x: any(s_term in g.lower() for g in x))
-            ]
+            filtered_df = search_movies(filtered_df, search_text)
 
         if view_mode == "Top Rated":
             if 'vote_count' in filtered_df.columns:
@@ -802,13 +925,16 @@ else:
             filtered_df = filtered_df[filtered_df['release_date'].apply(lambda x: str(x) not in ['N/A', 'nan', 'None', ''])]
             filtered_df = filtered_df.sort_values('release_date', ascending=False)
         elif view_mode == "Trending":
-            filtered_df = filtered_df.sample(frac=1, random_state=42).reset_index(drop=True)
+            if 'popularity' in filtered_df.columns and filtered_df['popularity'].max() > 0:
+                filtered_df = filtered_df.sort_values(['popularity', 'vote_count'], ascending=[False, False])
+            else:
+                filtered_df = filtered_df.sample(frac=1, random_state=42).reset_index(drop=True)
 
         if selected_genres:
             filtered_df = filtered_df[filtered_df['genres_list'].apply(lambda x: any(g in selected_genres for g in x))]
 
         if not filtered_df.empty:
-            max_display = 20
+            max_display = 24
             if len(filtered_df) > max_display:
                 st.caption(f"Showing top {max_display} of {len(filtered_df)} movies. Use search to find specific titles.")
                 filtered_df = filtered_df.head(max_display)
