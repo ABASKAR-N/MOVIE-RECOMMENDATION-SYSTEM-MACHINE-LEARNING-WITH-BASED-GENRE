@@ -35,12 +35,12 @@ if "playing_title" not in st.session_state:
 if "trailer_title" not in st.session_state:
     st.session_state.trailer_title = None
 
-# Fallback Image
-FALLBACK_IMAGE = "https://placehold.co/500x750/1a2333/8f98b2?text=No+Poster"
-BG_DARK = "#0f1117"
-BG_CARD = "#1a1d29"
-ACCENT_BLUE = "#1f84ff"
-ACCENT_GOLD = "#ffd700"
+# Fallback Image & Theme Palette (Dark Navy, Deep Navy, Purple, Cyan)
+FALLBACK_IMAGE = "https://placehold.co/500x750/111936/06b6d4?text=No+Poster"
+BG_DARK = "#0a0f1e"
+BG_CARD = "#111936"
+ACCENT_PURPLE = "#7c3aed"
+ACCENT_CYAN = "#06b6d4"
 RATING_SCALE = 10.0
 
 
@@ -85,9 +85,9 @@ def show_movie_details(movie):
         scale_label = int(RATING_SCALE)
         st.markdown(f"""
             <div style="display: flex; gap: 10px; margin: 15px 0; align-items: center;">
-                <span style="color: #46d369; font-weight: bold; font-size: 1.1em;">{match_pct:.0f}% Match</span>
-                <span style="color: #8f98b2; border: 1px solid #8f98b2; padding: 0 6px; border-radius: 3px; font-size: 0.8em;">HD</span>
-                <span style="color: #ffd700; font-size: 0.9em;">⭐ {vote:.1f}/{scale_label}</span>
+                <span style="color: {ACCENT_CYAN}; font-weight: bold; font-size: 1.1em;">{match_pct:.0f}% Match</span>
+                <span style="color: #cbd5e1; border: 1px solid {ACCENT_PURPLE}; background: rgba(124, 58, 237, 0.2); padding: 0 6px; border-radius: 3px; font-size: 0.8em;">HD</span>
+                <span style="color: {ACCENT_CYAN}; font-size: 0.9em;">⭐ {vote:.1f}/{scale_label}</span>
             </div>
         """, unsafe_allow_html=True)
 
@@ -103,7 +103,7 @@ def show_movie_details(movie):
             st.markdown(f"👥 **Cast:** {movie.get('cast', 'N/A')}")
 
         st.markdown("---")
-        st.markdown("<h3 style='color: #1f84ff !important; margin-top:0;'>Summary</h3>", unsafe_allow_html=True)
+        st.markdown(f"<h3 style='color: {ACCENT_CYAN} !important; margin-top:0;'>Summary</h3>", unsafe_allow_html=True)
         st.write(movie.get('overview', 'No description available.'))
 
         st.markdown("---")
@@ -129,7 +129,7 @@ bg_style = ""
 if st.session_state.bg_url:
     bg_style = f"""
     .stApp {{
-        background-image: linear-gradient(rgba(15, 17, 23, 0.85), rgba(15, 17, 23, 0.95)), url("{st.session_state.bg_url}");
+        background-image: linear-gradient(rgba(10, 15, 30, 0.86), rgba(10, 15, 30, 0.96)), url("{st.session_state.bg_url}");
         background-size: cover;
         background-attachment: fixed;
     }}
@@ -137,7 +137,9 @@ if st.session_state.bg_url:
 else:
     bg_style = f"""
     .stApp {{
-        background-color: {BG_DARK};
+        background: radial-gradient(circle at top right, rgba(124, 58, 237, 0.14), transparent 45%),
+                    radial-gradient(circle at bottom left, rgba(6, 182, 212, 0.10), transparent 45%),
+                    {BG_DARK};
     }}
     """
 
@@ -147,101 +149,218 @@ st.markdown(f"""
     {bg_style}
 
     /* === Global === */
-    .stApp {{ color: #ffffff; font-family: 'Inter', sans-serif; }}
-    h1, h2, h3, h4 {{ color: #ffffff !important; font-family: 'Roboto', sans-serif; font-weight: 700; }}
+    .stApp {{ color: #f1f5f9; font-family: 'Inter', sans-serif; }}
+    h1, h2, h3, h4 {{ color: #f1f5f9 !important; font-family: 'Roboto', sans-serif; font-weight: 700; }}
+    [data-testid="stHeader"] {{ background-color: rgba(10, 15, 30, 0.75) !important; backdrop-filter: blur(8px); }}
+    [data-testid="stDialog"] [role="dialog"] {{
+        background-color: {BG_CARD} !important;
+        border: 1px solid rgba(124, 58, 237, 0.45) !important;
+        box-shadow: 0 20px 50px rgba(6, 182, 212, 0.15) !important;
+    }}
 
-    /* === SIDEBAR - Full Visibility Fix === */
+    /* === SIDEBAR - Dark Navy + Purple + Cyan === */
     [data-testid="stSidebar"] {{
-        background-color: #131720 !important;
-        border-right: 1px solid rgba(255,255,255,0.08);
+        background-color: {BG_CARD} !important;
+        border-right: 1px solid rgba(124, 58, 237, 0.3);
     }}
     [data-testid="stSidebar"] * {{
-        color: #e0e4ed !important;
+        color: #e2e8f0;
     }}
     [data-testid="stSidebar"] h1,
     [data-testid="stSidebar"] h2,
     [data-testid="stSidebar"] h3 {{
-        color: #ffffff !important;
+        color: #f1f5f9 !important;
         font-weight: 700 !important;
     }}
     [data-testid="stSidebar"] label {{
-        color: {ACCENT_BLUE} !important;
+        color: {ACCENT_CYAN} !important;
         font-weight: 600 !important;
         text-transform: uppercase;
         font-size: 0.8em;
         letter-spacing: 1px;
     }}
-    [data-testid="stSidebar"] .stRadio label {{
-        color: #c8cdd8 !important;
+    [data-testid="stSidebar"] .stRadio label,
+    [data-testid="stSidebar"] .stRadio label span,
+    [data-testid="stSidebar"] .stCheckbox label span {{
+        color: #cbd5e1 !important;
         font-weight: 500 !important;
         text-transform: none !important;
         font-size: 0.95em !important;
         letter-spacing: 0 !important;
+        transition: color 0.2s ease !important;
     }}
-    [data-testid="stSidebar"] .stCheckbox label span {{
-        color: #c8cdd8 !important;
-        text-transform: none !important;
-        font-size: 0.95em !important;
-        letter-spacing: 0 !important;
+    [data-testid="stSidebar"] .stRadio label:hover,
+    [data-testid="stSidebar"] .stRadio label:hover span,
+    [data-testid="stSidebar"] .stCheckbox label:hover span {{
+        color: {ACCENT_CYAN} !important;
     }}
-    [data-testid="stSidebar"] p,
-    [data-testid="stSidebar"] span,
-    [data-testid="stSidebar"] div {{
-        color: #c8cdd8 !important;
-    }}
-    [data-testid="stSidebar"] .stCaption, 
+    [data-testid="stSidebar"] .stCaption,
     [data-testid="stSidebar"] small {{
-        color: #8f98b2 !important;
+        color: #94a3b8 !important;
     }}
     [data-testid="stSidebar"] summary {{
-        color: #e0e4ed !important;
+        color: #f1f5f9 !important;
         font-weight: 600 !important;
+        border-radius: 6px;
+        transition: background-color 0.2s ease, color 0.2s ease !important;
+    }}
+    [data-testid="stSidebar"] summary:hover {{
+        color: {ACCENT_CYAN} !important;
+        background-color: rgba(124, 58, 237, 0.18) !important;
     }}
     [data-testid="stSidebar"] hr {{
-        border-color: rgba(255,255,255,0.1) !important;
+        border-color: rgba(124, 58, 237, 0.28) !important;
+    }}
+    [data-testid="stSidebar"] .stAlert {{
+        background-color: rgba(10, 15, 30, 0.6) !important;
+        border: 1px solid rgba(6, 182, 212, 0.3) !important;
     }}
     [data-testid="stSidebar"] .stAlert p {{
-        color: #8f98b2 !important;
+        color: #cbd5e1 !important;
     }}
     [data-testid="stSidebar"] div.stButton > button {{
-        background-color: rgba(31, 132, 255, 0.15) !important;
-        color: {ACCENT_BLUE} !important;
-        border: 1px solid rgba(31, 132, 255, 0.3) !important;
+        background-color: rgba(124, 58, 237, 0.2) !important;
+        color: {ACCENT_CYAN} !important;
+        border: 1px solid rgba(124, 58, 237, 0.5) !important;
+        border-radius: 8px !important;
+        transition: all 0.25s ease !important;
     }}
-    [data-testid="stSidebar"] div.stButton > button:hover {{
-        background-color: {ACCENT_BLUE} !important;
+    [data-testid="stSidebar"] div.stButton > button * {{
+        color: {ACCENT_CYAN} !important;
+        transition: color 0.25s ease !important;
+    }}
+    [data-testid="stSidebar"] div.stButton > button:hover:not(:disabled) {{
+        background: linear-gradient(135deg, {ACCENT_PURPLE}, {ACCENT_CYAN}) !important;
+        border-color: {ACCENT_CYAN} !important;
+        color: #ffffff !important;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 14px rgba(6, 182, 212, 0.32) !important;
+    }}
+    [data-testid="stSidebar"] div.stButton > button:hover:not(:disabled) * {{
         color: #ffffff !important;
     }}
 
     /* === Movie Cards === */
-    .movie-card {{ background-color: {BG_CARD}; border-radius: 12px; padding: 0px; margin-bottom: 20px; transition: transform 0.4s ease, box-shadow 0.4s ease; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); }}
-    .movie-card:hover {{ transform: translateY(-10px); box-shadow: 0 12px 24px rgba(0,0,0,0.5); border: 1px solid rgba(31, 132, 255, 0.5); }}
-    .movie-title {{ font-size: 1.05em; font-weight: 700; margin: 12px 10px 5px 10px; color: white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
-
-    /* === Main Buttons === */
-    div.stButton > button {{ color: #ffffff !important; font-weight: 600; background-color: {ACCENT_BLUE} !important; border: none !important; border-radius: 6px !important; padding: 0.5rem 1rem !important; }}
-    div.stButton > button:hover {{ background-color: #0056cc !important; transform: scale(1.02); }}
-    
-    /* Formatting for buttons in columns (e.g. Play, Info) under movie cards */
-    [data-testid="stHorizontalBlock"] div.stButton > button {{ 
-        background-color: rgba(255, 255, 255, 0.15) !important; 
-        color: #ffffff !important; 
-        border: 1px solid rgba(255, 255, 255, 0.2) !important; 
-        backdrop-filter: blur(5px); 
+    .movie-card {{
+        background-color: {BG_CARD};
+        border-radius: 12px;
+        padding: 0px;
+        margin-bottom: 14px;
+        transition: transform 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+        overflow: hidden;
+        border: 1px solid rgba(124, 58, 237, 0.3);
     }}
-    [data-testid="stHorizontalBlock"] div.stButton > button:hover {{ 
-        background-color: {ACCENT_BLUE} !important; 
+    .movie-card img {{
+        transition: transform 0.35s ease;
+    }}
+    .movie-card:hover {{
+        transform: translateY(-8px);
+        box-shadow: 0 14px 28px rgba(124, 58, 237, 0.28), 0 0 16px rgba(6, 182, 212, 0.22);
+        border: 1px solid {ACCENT_CYAN};
+    }}
+    .movie-card:hover img {{
+        transform: scale(1.04);
+    }}
+    .movie-title {{
+        font-size: 1.05em;
+        font-weight: 700;
+        margin: 12px 10px 5px 10px;
+        color: #f1f5f9;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        transition: color 0.25s ease;
+    }}
+    .movie-card:hover .movie-title {{
+        color: {ACCENT_CYAN};
+    }}
+
+    /* === Main Buttons (Purple -> Cyan Hover) === */
+    div.stButton > button {{
+        color: #ffffff !important;
+        font-weight: 600 !important;
+        background-color: {ACCENT_PURPLE} !important;
+        border: 1px solid rgba(6, 182, 212, 0.35) !important;
+        border-radius: 8px !important;
+        padding: 0.5rem 1rem !important;
+        transition: all 0.25s ease !important;
+    }}
+    div.stButton > button * {{
+        color: #ffffff !important;
+    }}
+    div.stButton > button:hover:not(:disabled) {{
+        background: linear-gradient(135deg, {ACCENT_PURPLE} 0%, {ACCENT_CYAN} 100%) !important;
+        border-color: {ACCENT_CYAN} !important;
+        color: #ffffff !important;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 18px rgba(6, 182, 212, 0.35) !important;
+    }}
+    div.stButton > button:hover:not(:disabled) * {{
+        color: #ffffff !important;
+    }}
+    div.stButton > button:active:not(:disabled) {{
+        transform: translateY(0px) scale(0.98) !important;
+    }}
+    div.stButton > button:focus-visible {{
+        outline: 2px solid {ACCENT_CYAN} !important;
+        outline-offset: 2px !important;
+    }}
+    div.stButton > button:disabled {{
+        opacity: 0.45 !important;
+        cursor: not-allowed !important;
+        transform: none !important;
+        box-shadow: none !important;
+    }}
+
+    /* Formatting for buttons inside columns (Play, Info, Emotion, Voice, etc.) */
+    [data-testid="stHorizontalBlock"] div.stButton > button {{
+        background-color: rgba(17, 25, 54, 0.9) !important;
+        color: #f1f5f9 !important;
+        border: 1px solid rgba(124, 58, 237, 0.55) !important;
+        backdrop-filter: blur(6px);
+        transition: all 0.25s ease !important;
+    }}
+    [data-testid="stHorizontalBlock"] div.stButton > button[kind="primary"] {{
+        background-color: {ACCENT_PURPLE} !important;
+        border-color: {ACCENT_CYAN} !important;
+    }}
+    [data-testid="stHorizontalBlock"] div.stButton > button:hover:not(:disabled) {{
+        background: linear-gradient(135deg, {ACCENT_PURPLE} 0%, {ACCENT_CYAN} 100%) !important;
+        border-color: {ACCENT_CYAN} !important;
+        color: #ffffff !important;
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(6, 182, 212, 0.35) !important;
+    }}
+    [data-testid="stHorizontalBlock"] div.stButton > button:hover:not(:disabled) * {{
         color: #ffffff !important;
     }}
 
-    /* === Search Input === */
-    .stTextInput input {{ background-color: rgba(255,255,255,0.06) !important; color: white !important; border: 1px solid rgba(255,255,255,0.12) !important; border-radius: 6px !important; }}
-    .stTextInput input:focus {{ border-color: {ACCENT_BLUE} !important; box-shadow: 0 0 0 1px {ACCENT_BLUE} !important; }}
-
-    /* === Multiselect in sidebar === */
+    /* === Search Input & Multiselect === */
+    .stTextInput input {{
+        background-color: {BG_CARD} !important;
+        color: #f1f5f9 !important;
+        border: 1px solid rgba(124, 58, 237, 0.45) !important;
+        border-radius: 8px !important;
+        transition: border-color 0.25s ease, box-shadow 0.25s ease !important;
+    }}
+    .stTextInput input:hover {{
+        border-color: {ACCENT_CYAN} !important;
+    }}
+    .stTextInput input:focus {{
+        border-color: {ACCENT_CYAN} !important;
+        box-shadow: 0 0 0 1px {ACCENT_CYAN} !important;
+    }}
     [data-testid="stSidebar"] .stMultiSelect > div {{
-        background-color: rgba(255,255,255,0.06) !important;
-        border-color: rgba(255,255,255,0.12) !important;
+        background-color: {BG_DARK} !important;
+        border: 1px solid rgba(124, 58, 237, 0.45) !important;
+        transition: border-color 0.25s ease !important;
+    }}
+    [data-testid="stSidebar"] .stMultiSelect > div:hover {{
+        border-color: {ACCENT_CYAN} !important;
+    }}
+    [data-testid="stSidebar"] span[data-baseweb="tag"] {{
+        background-color: {ACCENT_PURPLE} !important;
+        color: #ffffff !important;
     }}
     </style>
     """, unsafe_allow_html=True)
@@ -566,9 +685,15 @@ if st.session_state.ai_tool == "emotion":
                     gray = clahe.apply(raw_gray)
 
                     # Load Cascades
+                    if not hasattr(cv2, "CascadeClassifier"):
+                        st.error("OpenCV CascadeClassifier is unavailable. Install `opencv-python-headless>=4.9.0,<5.0.0`.")
+                        st.stop()
                     face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
                     smile_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_smile.xml')
                     eye_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_eye.xml')
+                    if face_cascade.empty() or smile_cascade.empty() or eye_cascade.empty():
+                        st.error("Failed to load OpenCV Haar cascade classifiers.")
+                        st.stop()
 
                     faces = face_cascade.detectMultiScale(gray, 1.2, 5, minSize=(60, 60))
 
@@ -660,8 +785,56 @@ elif st.session_state.ai_tool == "voice":
         st.session_state.ai_tool = None
         st.rerun()
     st.markdown("### 🎙️ Voice Command")
-    st.write("Record your voice in the browser and say a genre (e.g., 'Action') or a movie keyword.")
+    st.write("Speak a genre (e.g., 'Action'), director (e.g., 'Nolan'), or movie title using your PyAudio microphone or browser recorder.")
 
+    if "voice_active" not in st.session_state:
+        st.session_state.voice_active = False
+    if "voice_query" not in st.session_state:
+        st.session_state.voice_query = ""
+
+    st.markdown("#### 🎤 Live Microphone Search (PyAudio)")
+    v_c1, v_c2 = st.columns(2)
+    with v_c1:
+        if st.button("🎙️ Turn ON Voice", key="v_start", use_container_width=True, disabled=st.session_state.voice_active):
+            st.session_state.voice_active = True
+            st.rerun()
+    with v_c2:
+        if st.button("🛑 Turn OFF Voice", key="v_stop", use_container_width=True, disabled=not st.session_state.voice_active):
+            st.session_state.voice_active = False
+            st.rerun()
+
+    if st.session_state.voice_active:
+        import speech_recognition as sr
+        r = sr.Recognizer()
+        try:
+            with sr.Microphone() as source:
+                st.info("🎤 Listening via PyAudio microphone (speak within 5 seconds)...")
+                r.adjust_for_ambient_noise(source, duration=0.5)
+                audio = r.listen(source, timeout=5, phrase_time_limit=6)
+                text = r.recognize_google(audio)
+                st.session_state.voice_query = text
+                st.session_state.voice_active = False
+                st.rerun()
+        except AttributeError:
+            st.warning("PyAudio is not available for system microphone capture. Please use the browser voice recorder below, or run `pip install pyaudio`.")
+            st.session_state.voice_active = False
+        except sr.WaitTimeoutError:
+            st.warning("No speech detected before timeout. Please try again.")
+            st.session_state.voice_active = False
+        except sr.UnknownValueError:
+            st.error("Could not understand the audio. Please try speaking clearly.")
+            st.session_state.voice_active = False
+        except sr.RequestError as e:
+            st.error(f"Speech recognition API error: {e}")
+            st.session_state.voice_active = False
+        except OSError:
+            st.error("No microphone detected. Please check your system audio settings or use the browser recorder below.")
+            st.session_state.voice_active = False
+        except Exception as e:
+            st.error(f"An error occurred: {e}")
+            st.session_state.voice_active = False
+
+    st.markdown("#### 🌐 Browser Audio Recorder")
     audio_value = st.audio_input("Record a voice command")
     if audio_value is not None:
         import speech_recognition as sr
@@ -669,20 +842,7 @@ elif st.session_state.ai_tool == "voice":
         try:
             with sr.AudioFile(audio_value) as source:
                 audio = r.record(source)
-            text = r.recognize_google(audio)
-            st.success(f"You said: {text}")
-            voice_results = search_movies(df_movies, text, limit=4)
-            if not voice_results.empty:
-                st.markdown(f"### Results for '{text}'")
-                v_cols = st.columns(4)
-                for i, (v_idx, v_row) in enumerate(voice_results.head(4).iterrows()):
-                    with v_cols[i]:
-                        poster = safe_poster_url(v_row['poster_path'])
-                        st.image(poster, use_container_width=True)
-                        if st.button("Details", key=f"voice_{v_idx}", use_container_width=True):
-                            show_movie_details(v_row.to_dict())
-            else:
-                st.warning(f"No movies found for '{text}'.")
+            st.session_state.voice_query = r.recognize_google(audio)
         except sr.UnknownValueError:
             st.error("Could not understand the audio. Please try speaking clearly.")
         except sr.RequestError as e:
@@ -690,56 +850,22 @@ elif st.session_state.ai_tool == "voice":
         except Exception as e:
             st.error(f"An error occurred processing audio: {e}")
 
-    with st.expander("🎙️ Desktop Microphone Fallback (requires PyAudio)", expanded=False):
-        if "voice_active" not in st.session_state:
-            st.session_state.voice_active = False
-        v_c1, v_c2 = st.columns(2)
-        with v_c1:
-            if st.button("🎙️ Turn ON Voice", key="v_start", use_container_width=True, disabled=st.session_state.voice_active):
-                st.session_state.voice_active = True
-                st.rerun()
-        with v_c2:
-            if st.button("🛑 Turn OFF Voice", key="v_stop", use_container_width=True, disabled=not st.session_state.voice_active):
-                st.session_state.voice_active = False
-                st.rerun()
-        if st.session_state.voice_active:
-            import speech_recognition as sr
-            r = sr.Recognizer()
-            try:
-                with sr.Microphone() as source:
-                    st.info("🎤 Listening...")
-                    r.adjust_for_ambient_noise(source, duration=0.5)
-                    audio = r.listen(source, timeout=5)
-                    text = r.recognize_google(audio)
-                    st.success(f"You said: {text}")
-                    voice_results = search_movies(df_movies, text, limit=4)
-                    if not voice_results.empty:
-                        st.markdown(f"### Results for '{text}'")
-                        v_cols = st.columns(4)
-                        for i, (v_idx, v_row) in enumerate(voice_results.head(4).iterrows()):
-                            with v_cols[i]:
-                                poster = safe_poster_url(v_row['poster_path'])
-                                st.image(poster, use_container_width=True)
-                                if st.button("Details", key=f"voice_mic_{v_idx}", use_container_width=True):
-                                    show_movie_details(v_row.to_dict())
-                    else:
-                        st.warning(f"No movies found for '{text}'.")
-                    st.session_state.voice_active = False
-            except AttributeError:
-                st.warning("PyAudio is not installed for system microphone capture. Please use the browser voice recorder above, or run `pip install pyaudio`.")
-                st.session_state.voice_active = False
-            except sr.UnknownValueError:
-                st.error("Could not understand.")
-                st.session_state.voice_active = False
-            except sr.RequestError as e:
-                st.error(f"API Error: {e}")
-                st.session_state.voice_active = False
-            except OSError:
-                st.error("No microphone detected. Please check your system settings.")
-                st.session_state.voice_active = False
-            except Exception as e:
-                st.error(f"An error occurred: {e}")
-                st.session_state.voice_active = False
+    if st.session_state.voice_query:
+        text = st.session_state.voice_query
+        st.success(f"Recognized voice query: **{text}**")
+        voice_results = search_movies(df_movies, text, limit=4)
+        if not voice_results.empty:
+            st.markdown(f"### Results for '{text}'")
+            v_cols = st.columns(4)
+            for i, (v_idx, v_row) in enumerate(voice_results.head(4).iterrows()):
+                with v_cols[i]:
+                    poster = safe_poster_url(v_row['poster_path'])
+                    st.image(poster, use_container_width=True)
+                    st.caption(f"{v_row['title']} • ★{float(v_row['vote_average']):.1f}")
+                    if st.button("Details", key=f"voice_{v_idx}_{v_row['id']}", use_container_width=True):
+                        show_movie_details(v_row.to_dict())
+        else:
+            st.warning(f"No movies found for '{text}'.")
 
 else:
     # =============================================
@@ -762,7 +888,7 @@ else:
         # Hero Banner
         st.markdown(f"""
             <div style="
-                background-image: linear-gradient(to right, {BG_DARK} 40%, rgba(15, 17, 23, 0.1) 100%), url('{poster}');
+                background-image: linear-gradient(to right, {BG_DARK} 40%, rgba(10, 15, 30, 0.15) 100%), url('{poster}');
                 background-size: cover;
                 background-position: center;
                 height: 500px;
@@ -771,14 +897,15 @@ else:
                 align-items: center;
                 padding: 60px;
                 position: relative;
-                box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+                border: 1px solid rgba(124, 58, 237, 0.35);
+                box-shadow: 0 20px 40px rgba(10, 15, 30, 0.8);
             ">
                 <div style="max-width: 600px;">
                     <h1 style="font-size: 4em; margin: 0; color: white !important; line-height: 1.1; font-family: 'Roboto', sans-serif;">{safe_title}</h1>
                     <div style="margin: 20px 0; display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
-                        <span style="color: {ACCENT_GOLD}; font-weight: 700; font-size: 1.25em;">★ {vote:.1f}</span>
-                        <span style="color: #8f98b2; font-size: 1em;">|</span>
-                        <span style="color: #ffffff; background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 4px; font-size: 0.85em;">{html.escape(', '.join(movie.get('genres_list', [])[:3]))}</span>
+                        <span style="color: {ACCENT_CYAN}; font-weight: 700; font-size: 1.25em;">★ {vote:.1f}</span>
+                        <span style="color: {ACCENT_PURPLE}; font-size: 1em;">|</span>
+                        <span style="color: #f1f5f9; background: rgba(124, 58, 237, 0.25); border: 1px solid rgba(6, 182, 212, 0.35); padding: 2px 10px; border-radius: 4px; font-size: 0.85em;">{html.escape(', '.join(movie.get('genres_list', [])[:3]))}</span>
                     </div>
                 </div>
             </div>
@@ -826,10 +953,10 @@ else:
             
             st.markdown(f"""
             <div style="display: flex; gap: 10px; margin-top: 10px; margin-bottom: 20px; font-size: 0.9em; align-items: center;">
-                <span style="border: 1px solid rgba(255,255,255,0.3); padding: 2px 6px; border-radius: 4px; color: #a1a1aa;">{age_rating}</span>
-                <span style="border: 1px solid rgba(255,255,255,0.3); padding: 2px 6px; border-radius: 4px; color: #a1a1aa;">4K HDR</span>
-                <span style="border: 1px solid rgba(255,255,255,0.3); padding: 2px 6px; border-radius: 4px; color: #a1a1aa;">Dolby Atmos</span>
-                <span style="border: 1px solid rgba(255,255,255,0.3); padding: 2px 6px; border-radius: 4px; color: #a1a1aa;">CC</span>
+                <span style="border: 1px solid rgba(124, 58, 237, 0.5); padding: 2px 6px; border-radius: 4px; color: #cbd5e1;">{age_rating}</span>
+                <span style="border: 1px solid rgba(6, 182, 212, 0.5); padding: 2px 6px; border-radius: 4px; color: {ACCENT_CYAN};">4K HDR</span>
+                <span style="border: 1px solid rgba(124, 58, 237, 0.5); padding: 2px 6px; border-radius: 4px; color: #cbd5e1;">Dolby Atmos</span>
+                <span style="border: 1px solid rgba(124, 58, 237, 0.5); padding: 2px 6px; border-radius: 4px; color: #cbd5e1;">CC</span>
             </div>
             """, unsafe_allow_html=True)
 
@@ -839,7 +966,7 @@ else:
             n_platforms = (len(movie['title']) % 3) + 1
             avail_platforms = [platforms[(len(movie['title']) + i) % len(platforms)] for i in range(n_platforms)]
             
-            badges_html = "".join([f"<span style='background-color: rgba(31, 132, 255, 0.15); color: {ACCENT_BLUE}; padding: 4px 10px; border-radius: 5px; font-weight: 500; font-size: 0.8em; margin-right: 8px; margin-bottom: 8px; display: inline-block;'>{p}</span>" for p in avail_platforms])
+            badges_html = "".join([f"<span style='background-color: rgba(124, 58, 237, 0.2); color: {ACCENT_CYAN}; border: 1px solid rgba(6, 182, 212, 0.35); padding: 4px 10px; border-radius: 5px; font-weight: 500; font-size: 0.8em; margin-right: 8px; margin-bottom: 8px; display: inline-block;'>{p}</span>" for p in avail_platforms])
             st.markdown(f"<div style='margin-bottom: 20px;'>{badges_html}</div>", unsafe_allow_html=True)
 
             # Info Grid
@@ -949,11 +1076,11 @@ else:
                     # Movie Card
                     st.markdown(f"""
                     <div class="movie-card">
-                        <div style="height: 300px; background-color: #121926; overflow: hidden;">
+                        <div style="height: 300px; background-color: {BG_DARK}; overflow: hidden;">
                             <img src="{poster_url}" width="100%" style="height: 100%; object-fit: cover;" onerror="this.onerror=null;this.src='{FALLBACK_IMAGE}';">
                         </div>
                         <div class="movie-title" title="{safe_card_title}">{safe_card_title}</div>
-                        <div style="color: {ACCENT_GOLD}; font-size: 0.9em; margin: 0 10px 10px 10px;">★ {vote:.1f}</div>
+                        <div style="color: {ACCENT_CYAN}; font-size: 0.9em; font-weight: 600; margin: 0 10px 10px 10px;">★ {vote:.1f}</div>
                     </div>
                     """, unsafe_allow_html=True)
 

@@ -44,6 +44,23 @@ def test_helpers():
     assert app.format_match_pct(15.0, 10.0) == 100.0
 
 
+def test_opencv_cascades_and_pyaudio_available():
+    import cv2
+    import speech_recognition as sr
+
+    assert hasattr(cv2, "CascadeClassifier")
+    for xml in (
+        "haarcascade_frontalface_default.xml",
+        "haarcascade_eye.xml",
+        "haarcascade_smile.xml",
+    ):
+        clf = cv2.CascadeClassifier(cv2.data.haarcascades + xml)
+        assert not clf.empty(), f"Failed to load {xml}"
+
+    pa = sr.Microphone.get_pyaudio()
+    assert pa is not None
+
+
 def test_streamlit_ui_flows():
     at = AppTest.from_file("app.py", default_timeout=15).run()
     assert not at.exception
