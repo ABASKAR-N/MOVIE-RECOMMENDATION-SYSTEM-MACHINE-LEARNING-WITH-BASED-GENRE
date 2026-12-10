@@ -792,49 +792,7 @@ elif st.session_state.ai_tool == "voice":
     if "voice_query" not in st.session_state:
         st.session_state.voice_query = ""
 
-    st.markdown("#### 🎤 Live Microphone Search (PyAudio)")
-    v_c1, v_c2 = st.columns(2)
-    with v_c1:
-        if st.button("🎙️ Turn ON Voice", key="v_start", use_container_width=True, disabled=st.session_state.voice_active):
-            st.session_state.voice_active = True
-            st.rerun()
-    with v_c2:
-        if st.button("🛑 Turn OFF Voice", key="v_stop", use_container_width=True, disabled=not st.session_state.voice_active):
-            st.session_state.voice_active = False
-            st.rerun()
-
-    if st.session_state.voice_active:
-        import speech_recognition as sr
-        r = sr.Recognizer()
-        try:
-            with sr.Microphone() as source:
-                st.info("🎤 Listening via PyAudio microphone (speak within 5 seconds)...")
-                r.adjust_for_ambient_noise(source, duration=0.5)
-                audio = r.listen(source, timeout=5, phrase_time_limit=6)
-                text = r.recognize_google(audio)
-                st.session_state.voice_query = text
-                st.session_state.voice_active = False
-                st.rerun()
-        except AttributeError:
-            st.warning("PyAudio is not available for system microphone capture. Please use the browser voice recorder below, or run `pip install pyaudio`.")
-            st.session_state.voice_active = False
-        except sr.WaitTimeoutError:
-            st.warning("No speech detected before timeout. Please try again.")
-            st.session_state.voice_active = False
-        except sr.UnknownValueError:
-            st.error("Could not understand the audio. Please try speaking clearly.")
-            st.session_state.voice_active = False
-        except sr.RequestError as e:
-            st.error(f"Speech recognition API error: {e}")
-            st.session_state.voice_active = False
-        except OSError:
-            st.error("No microphone detected. Please check your system audio settings or use the browser recorder below.")
-            st.session_state.voice_active = False
-        except Exception as e:
-            st.error(f"An error occurred: {e}")
-            st.session_state.voice_active = False
-
-    st.markdown("#### 🌐 Browser Audio Recorder")
+    st.markdown("#### 🌐 Browser Audio Recorder (Works Everywhere)")
     audio_value = st.audio_input("Record a voice command")
     if audio_value is not None:
         import speech_recognition as sr
@@ -849,6 +807,52 @@ elif st.session_state.ai_tool == "voice":
             st.error(f"Speech recognition API error: {e}")
         except Exception as e:
             st.error(f"An error occurred processing audio: {e}")
+
+    try:
+        import pyaudio as _pyaudio_check  # noqa: F401
+        _pyaudio_ready = True
+    except ImportError:
+        _pyaudio_ready = False
+
+    if _pyaudio_ready:
+        st.markdown("#### 🎤 Live Desktop Microphone (PyAudio)")
+        v_c1, v_c2 = st.columns(2)
+        with v_c1:
+            if st.button("🎙️ Turn ON Voice", key="v_start", use_container_width=True, disabled=st.session_state.voice_active):
+                st.session_state.voice_active = True
+                st.rerun()
+        with v_c2:
+            if st.button("🛑 Turn OFF Voice", key="v_stop", use_container_width=True, disabled=not st.session_state.voice_active):
+                st.session_state.voice_active = False
+                st.rerun()
+
+        if st.session_state.voice_active:
+            import speech_recognition as sr
+            r = sr.Recognizer()
+            try:
+                with sr.Microphone() as source:
+                    st.info("🎤 Listening via PyAudio microphone (speak within 5 seconds)...")
+                    r.adjust_for_ambient_noise(source, duration=0.5)
+                    audio = r.listen(source, timeout=5, phrase_time_limit=6)
+                    text = r.recognize_google(audio)
+                    st.session_state.voice_query = text
+                    st.session_state.voice_active = False
+                    st.rerun()
+            except sr.WaitTimeoutError:
+                st.warning("No speech detected before timeout. Please try again.")
+                st.session_state.voice_active = False
+            except sr.UnknownValueError:
+                st.error("Could not understand the audio. Please try speaking clearly.")
+                st.session_state.voice_active = False
+            except sr.RequestError as e:
+                st.error(f"Speech recognition API error: {e}")
+                st.session_state.voice_active = False
+            except OSError:
+                st.error("No microphone detected. Please check your system audio settings or use the browser recorder above.")
+                st.session_state.voice_active = False
+            except Exception as e:
+                st.error(f"An error occurred: {e}")
+                st.session_state.voice_active = False
 
     if st.session_state.voice_query:
         text = st.session_state.voice_query

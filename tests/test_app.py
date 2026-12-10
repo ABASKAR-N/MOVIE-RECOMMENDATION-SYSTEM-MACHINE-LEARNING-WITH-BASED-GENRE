@@ -45,6 +45,7 @@ def test_helpers():
 
 
 def test_opencv_cascades_and_pyaudio_available():
+    import sys
     import cv2
     import speech_recognition as sr
 
@@ -57,8 +58,9 @@ def test_opencv_cascades_and_pyaudio_available():
         clf = cv2.CascadeClassifier(cv2.data.haarcascades + xml)
         assert not clf.empty(), f"Failed to load {xml}"
 
-    pa = sr.Microphone.get_pyaudio()
-    assert pa is not None
+    if sys.platform == "win32":
+        pa = sr.Microphone.get_pyaudio()
+        assert pa is not None
 
 
 def test_streamlit_ui_flows():
